@@ -19,13 +19,13 @@
     const meter=$('load-progress');
     if (total) { const percent=Math.min(100, Math.floor(received*100/total)); meter.setAttribute('aria-valuenow', percent); $('load-progress-bar').style.width=percent+'%'; }
     else { meter.removeAttribute('aria-valuenow'); $('load-progress-bar').style.width='0%'; }
-    $('load-details').textContent=(received/1048576).toFixed(1)+' MB'+(total?' / '+(total/1048576).toFixed(1)+' MB':' descargados');
+    $('load-details').textContent=(received/1048576).toFixed(1)+' MB'+(total?' / '+(total/1048576).toFixed(1)+' MB':' downloaded');
   }
   function bootFailed(code, phase, id) {
     if(id!==bootId || gameReady || stopped)return;
     boot.code=code; boot.phase='failed'; boot.failurePhase=phase;
     const sessionEnded=code==='HTTP_401'||code==='HTTP_403';
-    const message=sessionEnded?'Tu sesión terminó. Recarga la página para volver a iniciar sesión.':phase==='download'?'No se pudo completar la descarga. Tu progreso sigue guardado; puedes volver a intentar la carga.':'No se pudo iniciar el juego. Tu guardado se conserva; recarga la página para volver a intentarlo.';
+    const message=sessionEnded?'Your session has ended. Reload the page to sign in again.':phase==='download'?'The download could not be completed. Your progress is still saved; you can retry.':'The game could not start. Your save is preserved; reload the page to try again.';
     $('loading').hidden=true;if(player)player.hidden=true;problem(message);
     $('retry-load').hidden=phase!=='download'||sessionEnded;
     console.warn('[BH startup]',bootRecord(code));
@@ -36,14 +36,14 @@
     downloadController=new AbortController();stopped=false;gameReady=false;controls(false);
     boot={phase:'download',attempts:1,received:0,total:0,movieStarted:false,startedAt:performance.now()};
     $('problem').hidden=true;$('retry-load').hidden=true;$('loading').hidden=false;
-    $('loading').dataset.phase='download';$('load-status').textContent='Descargando el juego…';progress(0,0);status('Loading game…');
+    $('loading').dataset.phase='download';$('load-status').textContent='Downloading the game…';progress(0,0);status('Loading game…');
     try {
       const bytes=await BHGameCache.run(release,{signal:downloadController.signal,
         source:value=>{if(id===bootId)boot.source=value;},
         progress:(received,total)=>{if(id===bootId&&!stopped)progress(received,total);},
-        retry:(number,code)=>{if(id!==bootId||stopped)return;boot.attempts=number;boot.lastDownloadError=code;progress(0,0);$('load-status').textContent='Reintentando la descarga… ('+number+'/3)';}});
+        retry:(number,code)=>{if(id!==bootId||stopped)return;boot.attempts=number;boot.lastDownloadError=code;progress(0,0);$('load-status').textContent='Retrying download… ('+number+'/3)';}});
       if(id!==bootId||stopped)return;
-      boot.phase='starting';$('loading').dataset.phase='starting';$('load-status').textContent='Preparando tu equipo…';$('load-details').textContent='Descarga completa. Abriendo tu partida guardada.';
+      boot.phase='starting';$('loading').dataset.phase='starting';$('load-status').textContent='Preparing your team…';$('load-details').textContent='Download complete. Opening your saved game.';
       player=window.RufflePlayer.newest().createPlayer();$('game-frame').append(player);
       player.ruffle().traceObserver=message=>{if(message.startsWith('SAVE ERROR:')||message.startsWith('LOAD ERROR:'))problem('Could not restore your save. Your cloud copy is preserved.');};
       const waiting=()=>bootFailed('START_TIMEOUT','engine',id);
@@ -230,18 +230,18 @@
     const file=$('save-file').files[0];if(!file||readingBackup||restore||stopped||!gameReady)return;
     readingBackup=true;
     try{
-      if(file.size>512*1024)throw new Error('La copia supera el tamaño permitido de 512 KB.');
+      if(file.size>512*1024)throw new Error('The backup exceeds the 512 KB size limit.');
       const accountId=user.id,parsed=BHBackup.parse(await file.text());
       if(stopped||user.id!==accountId)return;
       player?.ruffle().callExternalInterface('bhFlush');player?.ruffle().suspend();
       if(!(await flush())){if(!stopped)player?.ruffle().resume();return;}
       restore={...parsed,accountId,baseRevision:revision,baseSnapshot:snapshot,backedUp:false};
       $('import-file').textContent=file.name;$('import-account').textContent=user.name;
-      $('import-version').textContent=parsed.sourceVersion===24?'Formato v24 · compatible':`Formato v${parsed.sourceVersion} → v24 · se conserva tu progreso`;
+      $('import-version').textContent=parsed.sourceVersion===24?'v24 format · compatible':`v${parsed.sourceVersion} → v24 format · your progress is preserved`;
       const current=BHBackup.summary(JSON.parse(snapshot)),backup=BHBackup.summary(parsed.data);
       $('import-rows').replaceChildren();
       backup.forEach(([label,value],i)=>{const row=document.createElement('tr');[label,current[i][1],value].forEach((text,index)=>{const cell=document.createElement(index===0?'th':'td');cell.textContent=text;if(index===0)cell.scope='row';row.append(cell);});$('import-rows').append(row);});
-      $('import-error').textContent='';$('import-backup-note').textContent='Descarga primero una copia de tu carrera actual para poder volver a ella.';
+      $('import-error').textContent='';      $('import-backup-note').textContent='First download a copy of your current career so you can return to it.';
       $('import-confirm').disabled=true;$('import-cancel').disabled=false;$('import-backup-current').disabled=false;
       $('import-dialog').showModal();
     }catch(error){restore=null;if(!stopped)player?.ruffle().resume();alert(error.message);}
@@ -252,7 +252,7 @@
   $('import-backup-current').onclick=()=>{
     if(!restore||restoring)return;
     downloadSnapshot(restore.baseSnapshot);restore.backedUp=true;$('import-confirm').disabled=false;
-    $('import-backup-note').textContent='Se solicitó la descarga de tu copia actual. Guárdala antes de continuar.';
+    $('import-backup-note').textContent='A download of your current copy was requested. Save it before continuing.';
   };
   $('import-confirm').onclick=async()=>{
     if(!restore||!restore.backedUp||restoring||stopped)return;
@@ -260,14 +260,14 @@
     let replaced=false;
     try{
       const cloud=await api('/web/save',undefined,'GET',restore.accountId);
-      if(cloud.revision!==restore.baseRevision)throw Object.assign(new Error('La nube cambió mientras revisabas la copia. Descarga tu copia local y recarga la nube antes de continuar.'),{status:409});
+      if(cloud.revision!==restore.baseRevision)throw Object.assign(new Error('The cloud changed while you were reviewing the backup. Download your local copy and reload the cloud before continuing.'),{status:409});
       snapshot=JSON.stringify(restore.data);pending=null;dirty=true;replaced=true;storeDraft();
       if(await flush())location.reload();
-      else if(!stopped)problem('La importación está pendiente de conexión. Tu copia local se conserva; recarga cuando vuelvas a estar conectado.');
+      else if(!stopped)problem('The import is waiting for a connection. Your local copy is preserved; reload when you are back online.');
       $('import-dialog').close();restore=null;
     }catch(error){
       if(error.status===409||error.status===401||replaced){problem(error.message);$('import-dialog').close();restore=null;}
-      else{$('import-error').textContent='No se pudo comprobar la nube. Tu carrera sigue intacta. Vuelve a intentarlo cuando tengas conexión.';}
+      else{$('import-error').textContent='The cloud could not be checked. Your career is intact. Try again when you have a connection.';}
     }finally{restoring=false;$('import-cancel').disabled=false;$('import-backup-current').disabled=false;$('import-confirm').disabled=!restore?.backedUp;}
   };
   $('fullscreen').onclick=()=>player?.ruffle().requestFullscreen();

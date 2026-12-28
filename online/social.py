@@ -86,10 +86,10 @@ class Social:
         return profile
 
     def visit(self, db, uid, other):
-        if uid==other or not self.connected(db,uid,other):self.fail(403,'Acepta primero la amistad para visitar su estadio.')
+        if uid==other or not self.connected(db,uid,other):self.fail(403,'Accept the friendship first before visiting their stadium.')
         row=db.execute('SELECT u.name,t.data FROM users u LEFT JOIN teams t ON u.id=t.user_id WHERE u.id=?',(other,)).fetchone()
         team=json.loads(row['data']) if row and row['data'] else self.saved_visit_team(db,other)
-        if not row or not team:self.fail(409,'Tu amigo debe terminar de crear su personaje antes de recibir visitas.')
+        if not row or not team:self.fail(409,'Your friend must finish creating their character before receiving visits.')
         day=int(time.time()//86400)
         claimed={r[0] for r in db.execute('SELECT object FROM friend_visits WHERE visitor=? AND friend=? AND day=?',(uid,other,day))}
         objects=[{'id':kind,'coins':0 if kind=='energy' else 20,'energy':1 if kind=='energy' else 0,'claimed':kind in claimed} for kind in ('glove','helmet','bat','ball','energy')]
@@ -164,8 +164,8 @@ class Social:
     def mutate(self, db, uid, path, data):
         if path=='/social/add':
             other=self.text(data,'friend',32,32)
-            if uid==other:self.fail(400,'Esta es tu propia cuenta. Comparte tu enlace con un amigo.')
-            if not db.execute('SELECT 1 FROM users WHERE id=?',(other,)).fetchone():self.fail(404,'No se encontró esa cuenta.')
+            if uid==other:self.fail(400,'This is your own account. Share your link with a friend.')
+            if not db.execute('SELECT 1 FROM users WHERE id=?',(other,)).fetchone():self.fail(404,'That account could not be found.')
             if not self.connected(db,uid,other):
                 legacy=db.execute("SELECT * FROM friend_links WHERE status='pending' AND ((owner=? AND friend=?) OR (owner=? AND friend=?)) ORDER BY created LIMIT 1",(uid,other,other,uid)).fetchone()
                 if legacy:
@@ -178,27 +178,27 @@ class Social:
                 else:db.execute('INSERT INTO account_friends VALUES(?,?,?,?,?,?)',(secrets.token_hex(16),first,second,uid,'pending',time.time()))
         elif path in ('/social/friend/accept','/social/friend/reject','/social/friend/cancel'):
             identifier=self.text(data,'friendship',32,32);row=db.execute('SELECT * FROM account_friends WHERE id=?',(identifier,)).fetchone()
-            if not row or uid not in (row['a'],row['b']):self.fail(404,'Solicitud no disponible.')
+            if not row or uid not in (row['a'],row['b']):self.fail(404,'Friend request unavailable.')
             if path.endswith('/cancel'):
-                if uid!=row['requester'] or row['status']!='pending':self.fail(409,'La solicitud ya se resolvió.')
+                if uid!=row['requester'] or row['status']!='pending':self.fail(409,'The friend request has already been resolved.')
                 db.execute('DELETE FROM account_friends WHERE id=?',(identifier,))
             else:
-                if uid==row['requester']:self.fail(403,'Solo tu amigo puede responder esta solicitud.')
+                if uid==row['requester']:self.fail(403,'Only your friend can respond to this request.')
                 if path.endswith('/accept'):db.execute("UPDATE account_friends SET status='accepted' WHERE id=?",(identifier,))
                 elif row['status']=='pending':db.execute('DELETE FROM account_friends WHERE id=?',(identifier,))
-                else:self.fail(409,'La solicitud ya se aceptó.')
+                else:self.fail(409,'The friend request has already been accepted.')
         elif path in ('/social/visit','/social/visit/claim'):
             other=self.text(data,'friend',32,32);visit=self.visit(db,uid,other)
             if path.endswith('/claim'):
                 kind=self.text(data,'object',1,12)
-                if kind not in ('glove','helmet','bat','ball','energy'):self.fail(400,'Objeto de visita desconocido.')
+                if kind not in ('glove','helmet','bat','ball','energy'):self.fail(400,'Unknown visit object.')
                 day=data.get('day')
-                if type(day) is not int or day!=visit['day']:self.fail(409,'Cambió el día de la visita. Actualiza para continuar.')
+                if type(day) is not int or day!=visit['day']:self.fail(409,'The visit day changed. Refresh to continue.')
                 # Twenty coins / one energy are visible in the video. Four drops,
                 # daily reset and the host's shared energy are private-remake rules.
                 visited=db.execute('SELECT COUNT(DISTINCT friend) FROM friend_visits WHERE visitor=? AND day=?',(uid,day)).fetchone()[0]
                 exists=db.execute('SELECT 1 FROM friend_visits WHERE visitor=? AND friend=? AND day=?',(uid,other,day)).fetchone()
-                if visited>=10 and not exists:self.fail(409,'Hoy ya recogiste premios en diez estadios. Vuelve mañana (UTC).')
+                if visited>=10 and not exists:self.fail(409,'You already collected rewards from ten stadiums today. Come back tomorrow (UTC).')
                 db.execute('INSERT OR IGNORE INTO friend_visits VALUES(?,?,?,?,?,?,?)',(uid,other,day,kind,0 if kind=='energy' else 20,1 if kind=='energy' else 0,time.time()))
                 visit=self.visit(db,uid,other)
             result=self.snapshot(db,uid);result['visit']=visit;return result
