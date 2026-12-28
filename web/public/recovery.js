@@ -4,21 +4,21 @@
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const bytes = value => new TextEncoder().encode(value).length;
   function walk(value, depth = 0) {
-    if (depth > 40) fail('La copia contiene demasiados niveles de datos.');
-    if (typeof value === 'number' && !Number.isFinite(value)) fail('La copia contiene números no válidos.');
+    if (depth > 40) fail('The backup contains too many levels of data.');
+    if (typeof value === 'number' && !Number.isFinite(value)) fail('The backup contains invalid numbers.');
     if (object(value)) for (const key of Object.keys(value)) {
-      if (['__proto__','constructor','prototype'].includes(key)) fail('La copia contiene un campo no permitido.');
+      if (['__proto__','constructor','prototype'].includes(key)) fail('The backup contains a prohibited field.');
       walk(value[key], depth + 1);
     }
     else if (Array.isArray(value)) for (const item of value) walk(item, depth + 1);
   }
   window.BHBackup = {
     parse(text) {
-      if (typeof text !== 'string' || bytes(text) > 512 * 1024) fail('La copia es demasiado grande.');
+      if (typeof text !== 'string' || bytes(text) > 512 * 1024) fail('The backup is too large.');
       let data;
-      try { data = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (_) { fail('El archivo no es una copia JSON válida.'); }
-      if (!object(data) || ![21,22,23,24].includes(data.version)) fail('Esta versión de copia no es compatible. Se admiten v21 a v24.');
-      if (!Array.isArray(data.roster) || !data.roster.length || data.roster.length > 1000 || data.roster.some(p => !object(p) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 120)) fail('La copia no contiene una plantilla válida.');
+      try { data = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (_) { fail('The file is not a valid JSON backup.'); }
+      if (!object(data) || ![21,22,23,24].includes(data.version)) fail('This backup version is not supported. v21 through v24 are supported.');
+      if (!Array.isArray(data.roster) || !data.roster.length || data.roster.length > 1000 || data.roster.some(p => !object(p) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 120)) fail('The backup does not contain a valid roster.');
       walk(data);
       const sourceVersion = data.version;
       // Versions 21-24 share the fields read by GameData. Its existing loader
@@ -31,7 +31,7 @@
         if (data.seasonHeroRbi === undefined) data.seasonHeroRbi = 0;
         data.version = 24;
       }
-      if (bytes(JSON.stringify(data)) > 512 * 1024) fail('La copia actualizada supera el tamaño permitido.');
+      if (bytes(JSON.stringify(data)) > 512 * 1024) fail('The updated backup exceeds the allowed size.');
       return {data, sourceVersion};
     },
     summary(data) {
